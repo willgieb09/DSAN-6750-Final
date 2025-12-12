@@ -1,0 +1,89 @@
+```{r}
+library(sf)
+library(dplyr)
+library(leaflet)
+library(osmdata)
+library(tigris)
+library(tidycensus)
+
+options(tigris_use_cache = TRUE)
+
+baltimore_boundary <- places(state = "MD", cb = TRUE) |>
+  filter(NAME == "Baltimore") |>
+  st_transform(3857)
+
+bal_fastfood_pts <- opq("Baltimore, Maryland, USA") |>
+  add_osm_feature(key = "amenity", value = "fast_food") |>
+  osmdata_sf() |> 
+  {\(x) x$osm_points}() |>
+  st_transform(3857)
+
+
+baltimore_zips <- zctas(year = 2020) |>
+  st_transform(3857)
+
+baltimore_zips <- baltimore_zips[
+  st_intersects(baltimore_zips, baltimore_boundary, sparse = FALSE), ]
+
+zip_col <- grep("ZCTA|GEOID", names(baltimore_zips), value = TRUE)[1]
+
+bal_fastfood_in_city <- bal_fastfood_pts[
+  st_intersects(bal_fastfood_pts, baltimore_boundary, sparse = FALSE), ]
+
+baltimore_zips$n_fastfood <- lengths(
+  st_intersects(baltimore_zips, bal_fastfood_in_city)
+)
+
+income <- get_acs(
+  geography = "zcta",
+  variables = "B19013_001",
+  year = 2022,
+  geometry = FALSE
+)
+
+baltimore_income <- baltimore_zips |>
+  left_join(income, by = setNames("GEOID", zip_col))
+
+bal_wgs <- st_transform(baltimore_income, 4326)
+
+pal <- colorNumeric("YlOrRd", domain = bal_wgs$n_fastfood)
+
+bmore_map <-leaflet() %>%
+  addProviderTiles("CartoDB.Positron") %>%
+  addPolygons(
+    data = bal_wgs,
+    fillColor = ~pal(n_fastfood),
+    fillOpacity = 0.7,
+    color = "black",
+    weight = 1,
+    popup = ~paste0(
+      "<b>ZIP Code: </b>", get(zip_col), "<br>",
+      "<b>Fast-Food Count: </b>", n_fastfood, "<br>",
+      "<b>Median Income:</b> $", formatC(estimate, format = "f", digits = 0)
+    ),
+    highlightOptions = highlightOptions(
+      weight = 2,
+      color = "#666",
+      fillOpacity = 0.8,
+      bringToFront = TRUE
+    )
+  ) %>%
+  addLegend(
+    pal = pal,
+    values = bal_wgs$n_fastfood,
+    title = "Fast-Food Count<br>by ZIP",
+    opacity = 1
+  )
+```
+
+```{r}
+saveWidget(bmore_map, "baltimore_map.html", selfcontained = TRUE)
+```
+
+```{r}
+library(webshot2)
+
+webshot("baltimore_map.html",
+        file = "baltimore_map.png",
+        vwidth = 1200,
+        vheight = 800)

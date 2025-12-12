@@ -1,0 +1,101 @@
+```{r}
+library(sf)
+library(dplyr)
+library(tigris)
+library(osmdata)
+library(spdep)
+library(tidycensus)
+
+options(tigris_use_cache = TRUE)
+
+analyze_city <- function(city_name, state_abbr, year = 2020) {
+  
+  message("=== 1. Getting city boundary ===")
+  city_boundary <- places(state = state_abbr, year = year) |>
+    filter(NAME == city_name) |>
+    st_transform(3857)
+  
+  message("=== 2. Pulling fast-food points from OSM ===")
+  q <- opq(bbox = paste0(city_name, ", ", state_abbr, ", USA")) |>
+    add_osm_feature(key = "amenity", value = "fast_food")
+  
+  osm <- osmdata_sf(q)
+  ff_pts <- st_transform(osm$osm_points, 3857)
+  
+  message("=== 3. Loading ZCTA ZIP polygons ===")
+  all_zips <- zctas(year = year) |> st_transform(3857)
+  
+  message("=== 4. Intersecting city boundary with ZIPs ===")
+  city_zips <- all_zips[st_intersects(all_zips, city_boundary, sparse = FALSE), ]
+  
+  zip_col <- grep("ZCTA|GEOID", names(city_zips), value = TRUE)[1]
+  
+  message("=== 5. Filtering fast-food points into the city ===")
+  ff_city <- ff_pts[st_intersects(ff_pts, city_boundary, sparse = FALSE), ]
+  
+  message("=== 6. Counting fast-food per ZIP ===")
+  city_zips$n_fastfood <- lengths(st_intersects(city_zips, ff_city))
+  
+  message("=== 7. Getting ACS income data ===")
+  income <- get_acs(
+    geography = "zcta",
+    variables = "B19013_001",
+    year = 2022,
+    geometry = FALSE
+  )
+  
+  message("=== 8. Joining income to ZIPs ===")
+  zips_income <- city_zips |>
+    left_join(income, by = setNames("GEOID", zip_col))
+  
+  message("=== 9. Running correlation ===")
+  pearson <- cor.test(zips_income$n_fastfood, zips_income$estimate, method = "pearson")
+  spearman <- cor.test(zips_income$n_fastfood, zips_income$estimate, method = "spearman")
+  
+  message("=== 10. Running regression ===")
+  model <- lm(n_fastfood ~ estimate, data = zips_income)
+  reg_summary <- summary(model)
+  
+  message("=== 11. Moran’s I ===")
+  
+  used_rows <- as.numeric(rownames(model$model))
+  zips_used <- zips_income[used_rows, ]
+  zips_used$residuals <- residuals(model)
+  
+  nb <- poly2nb(zips_used)
+  lw <- nb2listw(nb, style = "W")
+  moran <- moran.test(zips_used$residuals, lw)
+  
+  message("=== COMPLETE ===")
+  
+  return(list(
+    city = city_name,
+    boundary = city_boundary,
+    fastfood_points = ff_city,
+    zips = zips_income,
+    correlation = list(pearson = pearson, spearman = spearman),
+    regression = reg_summary,
+    moran = moran
+  ))
+}
+```
+
+```{r}
+Miami <- analyze_city("Miami", "Florida")
+Miami
+```
+
+```{r}
+Det <- analyze_city("Detroit", "Michigan")
+Det
+```
+
+```{r}
+Sea <- analyze_city("Seattle", "Washington")
+Sea
+```
+
+```{r}
+Bal <- analyze_city("Baltimore", "Maryland")
+Bal
+```

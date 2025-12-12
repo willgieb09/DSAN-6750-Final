@@ -1,0 +1,90 @@
+
+```{r}
+install.packages("webshot2")
+library(webshot2)
+install.packages("htmlwidgets")
+library(htmlwidgets) 
+
+```
+
+```{r}
+library(sf)
+library(dplyr)
+library(leaflet)
+library(osmdata)
+library(tigris)
+library(tidycensus)
+
+options(tigris_use_cache = TRUE)
+
+detroit_boundary <- places(state = "MI", cb = TRUE) |>
+  filter(NAME == "Detroit") |>
+  st_transform(3857)
+
+det_fastfood_pts <- opq("Detroit, Michigan, USA") |>
+  add_osm_feature(key = "amenity", value = "fast_food") |>
+  osmdata_sf() |> 
+  {\(x) x$osm_points}() |>
+  st_transform(3857)
+
+
+detroit_zips <- zctas(year = 2020) |>
+  st_transform(3857)
+
+detroit_zips <- detroit_zips[
+  st_intersects(detroit_zips, detroit_boundary, sparse = FALSE), ]
+
+zip_col <- grep("ZCTA|GEOID", names(detroit_zips), value = TRUE)[1]
+
+det_fastfood_city <- det_fastfood_pts[
+  st_intersects(det_fastfood_pts, detroit_boundary, sparse = FALSE), ]
+
+detroit_zips$n_fastfood <- lengths(
+  st_intersects(detroit_zips, det_fastfood_city)
+)
+
+income <- get_acs(
+  geography = "zcta",
+  variables = "B19013_001",
+  year = 2022,
+  geometry = FALSE
+)
+
+detroit_income <- detroit_zips |>
+  left_join(income, by = setNames("GEOID", zip_col))
+
+det_wgs <- st_transform(detroit_income, 4326)
+
+pal <- colorNumeric("YlOrRd", domain = det_wgs$n_fastfood)
+
+det_map <-leaflet() %>%
+  addProviderTiles("CartoDB.Positron") %>%
+  addPolygons(
+    data = det_wgs,
+    fillColor = ~pal(n_fastfood),
+    fillOpacity = 0.7,
+    color = "black",
+    weight = 1,
+    popup = ~paste0(
+      "<b>ZIP Code: </b>", get(zip_col), "<br>",
+      "<b>Fast-Food Count: </b>", n_fastfood, "<br>",
+      "<b>Median Income:</b> $", formatC(estimate, format = "f", digits = 0)
+    ),
+    highlightOptions = highlightOptions(
+      weight = 2,
+      color = "#666",
+      fillOpacity = 0.8,
+      bringToFront = TRUE
+    )
+  ) %>%
+  addLegend(
+    pal = pal,
+    values = det_wgs$n_fastfood,
+    title = "Fast-Food Count<br>by ZIP",
+    opacity = 1
+  )
+```
+
+```{r}
+saveWidget(det_map, "detroit_map.html", selfcontained = TRUE)
+```

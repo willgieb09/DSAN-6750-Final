@@ -1,0 +1,84 @@
+
+```{r}
+library(sf)
+library(dplyr)
+library(leaflet)
+library(osmdata)
+library(tigris)
+library(tidycensus)
+
+options(tigris_use_cache = TRUE)
+set_overpass_url("https://overpass-api.de/api/interpreter")
+
+
+seattle_boundary <- places(state = "WA", cb = TRUE) |>
+  filter(NAME == "Seattle") |>
+  st_transform(3857)
+
+sea_fastfood_pts <- opq("Seattle, Washington, USA") |>
+  add_osm_feature(key = "amenity", value = "fast_food") |>
+  osmdata_sf() |> 
+  {\(x) x$osm_points}() |>
+  st_transform(3857)
+
+
+seattle_zips <- zctas(year = 2020) |>
+  st_transform(3857)
+
+seattle_zips <- seattle_zips[
+  st_intersects(seattle_zips, seattle_boundary, sparse = FALSE), ]
+
+zip_col <- grep("ZCTA|GEOID", names(seattle_zips), value = TRUE)[1]
+
+sea_fastfood_city <- sea_fastfood_pts[
+  st_intersects(sea_fastfood_pts, seattle_boundary, sparse = FALSE), ]
+
+seattle_zips$n_fastfood <- lengths(
+  st_intersects(seattle_zips, sea_fastfood_city)
+)
+
+income <- get_acs(
+  geography = "zcta",
+  variables = "B19013_001",
+  year = 2022,
+  geometry = FALSE
+)
+
+seattle_income <- seattle_zips |>
+  left_join(income, by = setNames("GEOID", zip_col))
+
+sea_wgs <- st_transform(seattle_income, 4326)
+
+pal <- colorNumeric("YlOrRd", domain = sea_wgs$n_fastfood)
+
+sea_map <- leaflet() %>%
+  addProviderTiles("CartoDB.Positron") %>%
+  addPolygons(
+    data = sea_wgs,
+    fillColor = ~pal(n_fastfood),
+    fillOpacity = 0.7,
+    color = "black",
+    weight = 1,
+    popup = ~paste0(
+      "<b>ZIP Code: </b>", get(zip_col), "<br>",
+      "<b>Fast-Food Count: </b>", n_fastfood, "<br>",
+      "<b>Median Income:</b> $", formatC(estimate, format = "f", digits = 0)
+    ),
+    highlightOptions = highlightOptions(
+      weight = 2,
+      color = "#666",
+      fillOpacity = 0.8,
+      bringToFront = TRUE
+    )
+  ) %>%
+  addLegend(
+    pal = pal,
+    values = sea_wgs$n_fastfood,
+    title = "Fast-Food Count<br>by ZIP",
+    opacity = 1
+  )
+```
+
+```{r}
+saveWidget(sea_map, "seattle_map.html", selfcontained = TRUE)
+```

@@ -1,0 +1,142 @@
+---
+title: "Fast-Food Density & Income Across U.S. Cities"
+subtitle: "DSAN 6750 — Final Project"
+author: "Will Giebel"
+format:
+  html:
+    embed-resources: false
+execute:
+  echo: false
+  warning: false
+  message: false
+
+---
+
+
+# Introduction
+- My final project is going to focus on studying if the number of fast-food restaurants in a zip code affects the average income. My interest in this topic stems from a graph of the city of Baltimore in our DS-6750 class the other week. We looked at a graph comparing the average income in Roland Park, where I lived for four years while studying at Loyola University Maryland, to the income in the neighboring community of Govans. The difference was staggering, Roland Park ($130,000) had one of the highest incomes in Baltimore County while Govans ($35,000) was the lowest. It is really shocking to me how the quality of a neighborhood changes after crossing 1 street. That street is called York rd or Maryland Route 45, which runs from the heart of the city of Baltimore to the Mason Dixon line (the border between MD and PA). The first thing you are told about the nightlife of Loyola University is don’t end up on York Road when it gets late. 
+
+- I was often struck by how Roland Park featured million-dollar homes, well-funded schools, and a major private university, while the immediately adjacent neighborhood experienced very different levels of investment and opportunity. Seeing the huge gap in income on the graph shown in class shows why this has happened. This made me think of the differences I’ve seen from the differing neighborhoods. One difference I discovered was the abundance of fast food restaurants in the Govans neighborhood. Looking back on my time living in Roland park I don’t believe there was one fast food restaurant in the neighborhood, it was all fancy restaurants, bars, and family-owned takeout spots.  Right when you leave the neighborhood and get onto York rd. (Govans neighborhood) you are greeted with a Wendys, McDonald’s, and Popeyes. Obviously, there are many other differences between these neighborhoods and ones that are probably more meaningful on why the median incomes are so different, but it just made me very curious on whether the density of fast-food restaurants had any effect on average income. I want to see whether or not we can predict the overall range of a zip codes income based on how many fast food restaurants there are. 
+
+
+## Research Question
+
+**How does fast-food density vary with median household income across major U.S. cities?**
+
+## Overview and Goals
+Using OpenStreetMap + US Census ACS data, I analyze:
+
+- Fast-food restaurant density per ZIP code  
+- Median household income  
+- Correlation  
+- Linear regression  
+- Spatial autocorrelation (Moran’s I)  
+- Comparisons across cities  
+
+Cities included:
+
+- **Baltimore**
+- **Miami**
+- **Detroit**
+- **Seattle**
+- **Gary**
+
+
+# Baltimore
+
+<div style="width:100%;height:600px;">
+<iframe src="baltimore_map.html" style="width:100%;height:100%;border:0;" title="Baltimore Fast-Food Map"></iframe>
+</div>
+
+---
+
+# Miami
+
+<div style="width:100%;height:600px;">
+<iframe src="miami_map.html" style="width:100%;height:100%;border:0;" title="Miami Fast-Food Map"></iframe>
+</div>
+
+---
+
+# Detroit
+
+<div style="width:100%;height:600px;">
+<iframe src="detroit_map.html" style="width:100%;height:100%;border:0;" title="Detroit Fast-Food Map"></iframe>
+</div>
+
+---
+
+# Seattle
+
+<div style="width:100%;height:600px;">
+<iframe src="seattle_map.html" style="width:100%;height:100%;border:0;" title="Seattle Fast-Food Map"></iframe>
+</div>
+
+---
+
+# Cross-City Comparison
+
+### **Correlation Strength**
+
+| City      | Pearson r | Spearman ρ | Moran's I |
+|-----------|-----------|------------|-----------|
+| Baltimore | -0.27     | -0.31      | -0.14     |
+| Miami     | -0.38     | -0.44      | -0.13     |
+| Detroit   | -0.28     | -0.53      | 0.02      |
+| Seattle   | -0.43     | -0.50      | 0.004     |
+| Gary      | -0.54     | -0.75      | -0.09     |
+### **P-Value**
+
+| City      | Pearson r (pvalue) | Spearman ρ (pvalue) | Moran's I (pvalue)  |
+|-----------|--------------------|---------------------|---------------------|
+| Baltimore | 0.15               | 0.10                | 0.82                |
+| Miami     | 0.06               | 0.03                | 0.77                |
+| Detroit   | 0.052              | 0.052               | 0.33                |
+| Seattle   | 0.01               | 0.01                | 0.37                |
+| Gary      | 0.03               | 0.001               | 0.57                |
+
+---
+
+# Interpretation
+
+## Baltimore
+Baltimore shows a weak negative correlation (Pearson = –0.27, Spearman = –0.31), and neither result is statistically significant (p > 0.10). This suggests that fast-food density does not systematically vary with income across ZIP codes. The negative Moran’s I (–0.14, p = 0.82) indicates no spatial clustering, meaning residual patterns behave like random noise. Overall, Baltimore does not exhibit strong spatial or socioeconomic structuring in fast-food distribution.
+
+## Miami
+Miami exhibits a slightly stronger negative correlation than Baltimore (Pearson = –0.38, Spearman = –0.44), with the Spearman test reaching statistical significance (p = 0.03). This implies that as income decreases, fast-food density tends to increase, though the relationship remains moderate. Moran’s I again shows no spatial dependency (p = 0.77). Miami therefore demonstrates some association between income and fast-food density, but not a strongly spatial one.
+
+## Detroit
+Detroit displays one of the most pronounced relationships: Spearman’s ρ = –0.53 (p = 0.052), approaching significance even with a modest sample size. This suggests a clearer pattern where lower-income ZIP codes contain more fast-food restaurants. However, neither Pearson nor Spearman reaches strong conventional significance, and Moran’s I (0.02, p = 0.33) shows no spatial clustering. Detroit’s pattern is socioeconomically meaningful, even if not spatially structured.
+
+## Seattle
+
+Seattle shows the strongest and most significant correlations: Pearson = –0.43 (p = 0.01) and Spearman = –0.50 (p = 0.01). This indicates a robust and statistically significant trend where higher-income areas consistently have fewer fast-food locations. Moran’s I (0.004, p = 0.37) suggests that residual variation is not spatially autocorrelated. Seattle therefore presents the clearest negative association between income and fast-food accessibility.
+
+## Gary
+
+I did not create a map for Gary, Indiana because its a smaller city, but after looking into cities with a higher inequality than these major cities. I found that there was a much higher negative correlation between median income and fastfood denstiy. All values were statistically significant.
+
+# Conclusion
+
+* There is definitely a negative moderate correlation between fast food density and income. Which I believe was expected. Every city I ran a correlation test on showed a negative correlation. Yes, a city with more fast food places has a higher chance of being low-income. However , fast food density is not alone a good predictor in testing income. This is because other predictors such as unemployment rate and education level explain far more of the socioeconomic variation across ZIP codes.
+
+
+* One thing that affects the overall total density for fast food by city boundaries (not zip codes) is again median household income. However, the correlation is actually positive.  For example, in Seattle, which has a median household income of over 100,000, fast food chains can pretty much be put anywhere because of the thriving economy. Pretty much any zipcode in Seattle fast food chains have a chance of making money. When you look at places like Detroit or Gary all fast food places seem to be in a handful of zip codes. These cities in the last couple years have had overall a failing economy, so owners have had to strategically place where their businesses can actually make a profit. 
+* For the 5 cities I studied the spearman correlation between total fast food density and average median income per city is 1. Cities that generate more money and have a better economy will ultimately have more room for any businesses including fast-food resturants compared to cities with a failing economy. However, no matter how well the cities economy is doing , the zip codes that have a smaller median household income tend to have more fast-food resturants. 
+
+
+# Citations
+
+- OpenStreetMap, www.openstreetmap.org/. Accessed 12 Dec. 2025. 
+
+- “Household Income in Baltimore, Maryland (City).” The Demographic Statistical Atlas of the United States - Statistical Atlas, statisticalatlas.com/place/Maryland/Baltimore/Household-Income. Accessed 12 Dec. 2025. 
+
+- Bureau, US Census. “U.S. Census Bureau Homepage.” Census.Gov, 8 Dec. 2025, www.census.gov/. 
+
+
+
+---
+
+
+
+
